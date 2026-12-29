@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TransformAI — System Przemiany Sylwetki</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#0b0c10',
+                        midnight: '#0f1117',
+                        card: '#1f2128',
+                        cardHover: '#24262d',
+                        borderDark: '#2e313b',
+                        accent: {
+                            DEFAULT: '#7c3aed',
+                            light: '#8b5cf6',
+                            dark: '#6c5ce7',
+                            glow: 'rgba(124, 58, 237, 0.25)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0c10;
+            color: #e5e7eb;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e313b;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7c3aed;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .habit-checkbox:checked + div {
+            background-color: rgba(124, 58, 237, 0.15);
+            border-color: #7c3aed;
+        }
+        .habit-checkbox:checked + div .check-circle {
+            background-color: #7c3aed;
+            border-color: #7c3aed;
+        }
+        .habit-checkbox:checked + div .check-icon {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .habit-checkbox:checked + div .habit-title {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-card border border-accent/50 text-white px-5 py-3.5 rounded-2xl shadow-2xl shadow-accent/20 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent-light">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+            </div>
+            <span id="toast-message" class="text-sm font-medium">Zapisano pomyślnie!</span>
+        </div>
+    </div>
+
+    <!-- Mobile Header & Navigation -->
+    <header class="lg:hidden bg-midnight border-b border-borderDark sticky top-0 z-40">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-light to-accent-dark flex items-center justify-center shadow-lg shadow-accent/30">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white text-base leading-tight">TransformAI</h1>
+                    <p class="text-[11px] text-gray-400">System Redukcji Wagi</p>
+                </div>
+            </div>
+            <button id="mobile-reset-btn" class="text-xs text-gray-400 hover:text-red-400 px-3 py-1.5 rounded-lg bg-card border border-borderDark transition">
+                Reset
+            </button>
+        </div>
+        <nav class="flex overflow-x-auto gap-1.5 px-4 pb-3 no-scrollbar" id="mobile-nav"></nav>
+    </header>
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col w-72 bg-midnight border-r border-borderDark min-h-screen sticky top-0 h-screen shrink-0">
+        <div class="p-6 border-b border-borderDark">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-light to-accent-dark flex items-center justify-center shadow-lg shadow-accent/30">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white text-lg tracking-tight">TransformAI</h1>
+                    <p class="text-xs text-gray-400">7 Filarów Przemiany</p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto p-4 space-y-1.5" id="desktop-nav"></nav>
+
+        <!-- Sidebar Summary Widget -->
+        <div class="p-4 m-4 rounded-2xl bg-card border border-borderDark">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-gray-400">Postęp nawyków dziś</span>
+                <span id="sidebar-habit-pct" class="text-xs font-bold text-accent-light">0%</span>
+            </div>
+            <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden mb-3">
+                <div id="sidebar-habit-bar" class="h-full bg-gradient-to-r from-accent-dark to-accent-light rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-borderDark">
+                <span>Cel kaloryczny:</span>
+                <span id="sidebar-kcal" class="text-white font-semibold">— kcal</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-gray-400 pt-2 mt-2 border-t border-borderDark">
+                <span>Tryb ochrony stawów:</span>
+                <span id="sidebar-joint-mode" class="font-semibold text-emerald-400">Standard</span>
+            </div>
+            <button onclick="resetAllData()" class="w-full mt-3 py-2 text-xs font-medium text-gray-400 hover:text-red-400 bg-obsidian hover:bg-red-500/10 border border-borderDark rounded-xl transition">
+                Wyczyść wszystkie dane
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 max-w-6xl mx-auto w-full">
+
+        <!-- ========================================= -->
+        <!-- TAB 1: Włącz tryb przemiany (Onboarding)  -->
+        <!-- ========================================= -->
+        <section id="tab-1" class="tab-content active">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 1 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Włącz tryb przemiany</h2>
+                    <p class="text-gray-400 text-sm mt-1">Wprowadź swoje dane bazowe — automatycznie zasilą one wszystkie kalkulatory i prompty AI.</p>
+                </div>
+                <button onclick="copyPrompt(1)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Profile Form -->
+                <div class="lg:col-span-2 bg-card border border-borderDark rounded-2xl p-5 sm:p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-accent-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                        Twój profil startowy
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Wiek (lata)</label>
+                            <input type="number" id="input-age" min="14" max="100" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" placeholder="np. 30">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Płeć</label>
+                            <select id="input-gender" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition">
+                                <option value="male">Mężczyzna</option>
+                                <option value="female">Kobieta</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Wzrost (cm)</label>
+                            <input type="number" id="input-height" min="120" max="230" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" placeholder="np. 180">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Aktualna waga (kg)</label>
+                            <input type="number" id="input-weight" min="35" max="250" step="0.1" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" placeholder="np. 88">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Waga docelowa (kg)</label>
+                            <input type="number" id="input-target-weight" min="35" max="250" step="0.1" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" placeholder="np. 78">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Poziom aktywności (PAL)</label>
+                            <select id="input-activity" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition">
+                                <option value="1.2">Siedzący (praca biurowa, brak treningów)</option>
+                                <option value="1.375">Lekki (1–2 treningi w tygodniu)</option>
+                                <option value="1.55" selected>Umiarkowany (3–4 treningi w tygodniu)</option>
+                                <option value="1.725">Wysoki (5–6 treningów w tygodniu)</option>
+                                <option value="1.9">Bardzo wysoki (sport wyczynowy / praca fizyczna)</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Twój główny cel</label>
+                            <select id="input-goal" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition">
+                                <option value="redukcja">Redukcja tkanki tłuszczowej (deficyt ~20%)</option>
+                                <option value="rekompozycja">Rekompozycja sylwetki (lekki deficyt ~10%)</option>
+                                <option value="szybka_redukcja">Agresywna redukcja (deficyt ~25%)</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-gray-400 mb-1.5">Opis stylu życia / ograniczenia (używane w promptach AI)</label>
+                            <textarea id="input-lifestyle" rows="2" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" placeholder="np. Praca zdalna, 8h przy biurku, chcę trenować wieczorami..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Joint status preview in Profile -->
+                    <div class="mt-5 pt-5 border-t border-borderDark">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                                Podgląd bezpieczeństwa stawów
+                            </h4>
+                            <button onclick="switchTab(2)" class="text-xs font-medium text-accent-light hover:underline">Zmień w Analizie →</button>
+                        </div>
+                        <div id="profile-joints-preview" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                    </div>
+
+                    <div class="mt-5 flex justify-end">
+                        <button onclick="saveProfileAndRecalculate(true)" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent-dark to-accent-light hover:opacity-90 text-white font-semibold text-sm shadow-lg shadow-accent/25 transition">
+                            Zapisz profil i przelicz system
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Prompt Preview Card -->
+                <div class="bg-card border border-borderDark rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-accent-light"></span>
+                            Podgląd Promptu #1
+                        </h3>
+                        <div class="bg-obsidian border border-borderDark rounded-xl p-4 text-sm text-gray-300 leading-relaxed whitespace-pre-line" id="preview-prompt-1"></div>
+                    </div>
+                    <button onclick="switchTab(2)" class="mt-6 w-full py-3 rounded-xl bg-cardHover hover:bg-borderDark border border-borderDark text-white font-medium text-sm flex items-center justify-center gap-2 transition">
+                        Przejdź do Analizy Sylwetki
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 2: Pełna analiza sylwetki             -->
+        <!-- ========================================= -->
+        <section id="tab-2" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 2 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Pełna analiza sylwetki</h2>
+                    <p class="text-gray-400 text-sm mt-1">Wyliczenia BMI, BMR, TDEE, szacowany czas redukcji oraz ocena sprawności stawów.</p>
+                </div>
+                <button onclick="copyPrompt(2)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <!-- Auto Low-Impact Alert Banner -->
+            <div id="low-impact-banner" class="hidden mb-6 bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-amber-300">Aktywny tryb ochrony stawów (Low-Impact)</h4>
+                    <p id="low-impact-reason" class="text-xs text-gray-300 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <!-- Metrics Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-card border border-borderDark rounded-2xl p-5">
+                    <p class="text-xs font-medium text-gray-400 mb-1">Wskaźnik BMI</p>
+                    <div class="flex items-baseline gap-2">
+                        <span id="stat-bmi" class="text-3xl font-bold text-white">—</span>
+                    </div>
+                    <p id="stat-bmi-desc" class="text-xs font-medium mt-2 text-accent-light">—</p>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-5">
+                    <p class="text-xs font-medium text-gray-400 mb-1">BMR (Podstawowa przemiana)</p>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-bmr" class="text-3xl font-bold text-white">—</span>
+                        <span class="text-xs text-gray-400">kcal</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Wzór Mifflina-St Jeora</p>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-5">
+                    <p class="text-xs font-medium text-gray-400 mb-1">TDEE (Zapotrzebowanie)</p>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-tdee" class="text-3xl font-bold text-white">—</span>
+                        <span class="text-xs text-gray-400">kcal</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Aby utrzymać obecną wagę</p>
+                </div>
+                <div class="bg-card border border-accent/40 rounded-2xl p-5 shadow-lg shadow-accent/10">
+                    <p class="text-xs font-medium text-accent-light mb-1">Szacowany czas redukcji</p>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-weeks" class="text-3xl font-bold text-white">—</span>
+                        <span class="text-xs text-gray-300">tyg.</span>
+                    </div>
+                    <p id="stat-kg-diff" class="text-xs text-gray-400 mt-2">Do wagi docelowej</p>
+                </div>
+            </div>
+
+            <!-- Joint Safety Module -->
+            <div class="bg-card border border-borderDark rounded-2xl p-5 sm:p-6 mb-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                    <div>
+                        <h3 class="text-lg font-semibold text-white flex items-center gap-2">
+                            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                            Poziom sprawności stawów
+                        </h3>
+                        <p class="text-xs text-gray-400 mt-1">Wybierz stan każdego stawu — plan treningowy oraz wszystkie prompty AI dostosują się automatycznie.</p>
+                    </div>
+                    <span class="text-xs px-3 py-1 rounded-full bg-obsidian border border-borderDark text-gray-300 self-start sm:self-auto">
+                        3-stopniowa skala ochrony
+                    </span>
+                </div>
+                <div id="joints-selector-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Focus Areas & Recommendations -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-card border border-borderDark rounded-2xl p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">Kluczowe obszary do poprawy</h3>
+                    <div id="analysis-areas" class="space-y-3"></div>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-6">
+                    <h3 class="text-lg font-semibold text-white mb-4">Twoja oś redukcji (BMI)</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs text-gray-400 mb-2">
+                                <span>Niedowaga (&lt;18.5)</span>
+                                <span>Norma (18.5–24.9)</span>
+                                <span>Nadwaga (25–29.9)</span>
+                                <span>Otyłość (30+)</span>
+                            </div>
+                            <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-blue-500 via-emerald-500 via-yellow-500 to-red-500">
+                                <div id="bmi-marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-4 border-obsidian shadow-md transition-all duration-500" style="left: 50%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-obsidian border border-borderDark rounded-xl p-4 mt-4">
+                            <p class="text-xs text-gray-400 leading-relaxed" id="analysis-summary">
+                                Uzupełnij dane w zakładce 1, aby zobaczyć pełną analizę swojej sylwetki.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 3: Plan treningowy                    -->
+        <!-- ========================================= -->
+        <section id="tab-3" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 3 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Plan treningowy na szczupłą sylwetkę</h2>
+                    <p class="text-gray-400 text-sm mt-1">Wygeneruj tygodniowy harmonogram dopasowany do Twojego czasu, poziomu oraz stanu stawów.</p>
+                </div>
+                <button onclick="copyPrompt(3)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <!-- Controls -->
+            <div class="bg-card border border-borderDark rounded-2xl p-5 mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1.5">Liczba dni treningowych</label>
+                    <select id="workout-days" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" onchange="saveWorkoutPrefs()">
+                        <option value="2">2 dni / tydzień (FBW)</option>
+                        <option value="3" selected>3 dni / tydzień (FBW)</option>
+                        <option value="4">4 dni / tydzień (Góra / Dół)</option>
+                        <option value="5">5 dni / tydzień (Push / Pull / Legs / Upper / Lower)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1.5">Poziom zaawansowania</label>
+                    <select id="workout-level" class="w-full bg-obsidian border border-borderDark focus:border-accent rounded-xl px-4 py-2.5 text-white outline-none transition" onchange="saveWorkoutPrefs()">
+                        <option value="poczatkujacy">Początkujący (0–6 mies.)</option>
+                        <option value="sredniozaawansowany" selected>Średniozaawansowany (6–24 mies.)</option>
+                        <option value="zaawansowany">Zaawansowany (2+ lata)</option>
+                    </select>
+                </div>
+                <button onclick="renderWorkoutPlan()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-accent-dark to-accent-light hover:opacity-90 text-white font-semibold text-sm shadow-lg shadow-accent/20 transition">
+                    Generuj plan tygodniowy
+                </button>
+            </div>
+
+            <!-- Active Joint Modifications Banner -->
+            <div id="workout-modifications-banner" class="hidden mb-6 bg-emerald-500/10 border border-emerald-500/35 rounded-2xl p-4 sm:p-5">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-emerald-300">Aktywne modyfikacje ochrony stawów</h4>
+                            <ul id="workout-modifications-list" class="mt-2 space-y-1 text-xs text-gray-300"></ul>
+                        </div>
+                    </div>
+                    <button onclick="switchTab(2)" class="text-xs text-emerald-300 hover:underline shrink-0">Edytuj stawy</button>
+                </div>
+            </div>
+
+            <!-- Generated Plan Grid -->
+            <div id="workout-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 4: Redukcja tłuszczu (Makro i Dieta)  -->
+        <!-- ========================================= -->
+        <section id="tab-4" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 4 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Redukcja tłuszczu i budowa mięśni</h2>
+                    <p class="text-gray-400 text-sm mt-1">Dobór kalorii i makroskładników wspierających spalanie tłuszczu przy ochronie masy mięśniowej.</p>
+                </div>
+                <button onclick="copyPrompt(4)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <!-- Diet Selector -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                <button onclick="setDiet('standard')" id="diet-btn-standard" class="diet-btn p-4 rounded-2xl border text-left transition">
+                    <div class="font-semibold text-white text-sm mb-1">Standardowa (Zbilansowana)</div>
+                    <p class="text-xs text-gray-400">Wysokie białko, optymalne węglowodany pod energię na treningu.</p>
+                </button>
+                <button onclick="setDiet('wegetarianska')" id="diet-btn-wegetarianska" class="diet-btn p-4 rounded-2xl border text-left transition">
+                    <div class="font-semibold text-white text-sm mb-1">Wegetariańska</div>
+                    <p class="text-xs text-gray-400">Białko z nabiału, jaj, strączków i tofu. Dużo błonnika.</p>
+                </button>
+                <button onclick="setDiet('keto')" id="diet-btn-keto" class="diet-btn p-4 rounded-2xl border text-left transition">
+                    <div class="font-semibold text-white text-sm mb-1">Keto / Low-Carb</div>
+                    <p class="text-xs text-gray-400">Niska podaż węglowodanów, stabilny poziom insuliny i sytości.</p>
+                </button>
+            </div>
+
+            <!-- Target Calories & Macros -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-card border border-accent/40 rounded-2xl p-6 flex flex-col items-center justify-center text-center shadow-lg shadow-accent/10">
+                    <p class="text-xs font-medium text-accent-light uppercase tracking-wider mb-2">Twój cel dzienny</p>
+                    <div class="text-5xl font-extrabold text-white tracking-tight" id="macro-kcal">—</div>
+                    <p class="text-sm text-gray-400 mt-1">kcal / dzień</p>
+                    <div class="mt-4 px-3 py-1.5 rounded-full bg-obsidian border border-borderDark text-xs text-gray-300" id="macro-deficit-badge">
+                        Deficyt: — kcal
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-card border border-borderDark rounded-2xl p-6 space-y-5">
+                    <h3 class="text-base font-semibold text-white">Podział makroskładników</h3>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="font-medium text-purple-300">Białko (budulec i sytość)</span>
+                            <span class="text-white font-bold"><span id="macro-protein">0</span> g <span class="text-xs text-gray-400 font-normal" id="macro-protein-pct">(0%)</span></span>
+                        </div>
+                        <div class="w-full h-3 bg-obsidian rounded-full overflow-hidden">
+                            <div id="bar-protein" class="h-full bg-purple-500 rounded-full transition-all duration-500" style="width: 30%"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="font-medium text-amber-300">Tłuszcze (hormony i witaminy)</span>
+                            <span class="text-white font-bold"><span id="macro-fat">0</span> g <span class="text-xs text-gray-400 font-normal" id="macro-fat-pct">(0%)</span></span>
+                        </div>
+                        <div class="w-full h-3 bg-obsidian rounded-full overflow-hidden">
+                            <div id="bar-fat" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 25%"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="font-medium text-emerald-300">Węglowodany (energia i regeneracja)</span>
+                            <span class="text-white font-bold"><span id="macro-carbs">0</span> g <span class="text-xs text-gray-400 font-normal" id="macro-carbs-pct">(0%)</span></span>
+                        </div>
+                        <div class="w-full h-3 bg-obsidian rounded-full overflow-hidden">
+                            <div id="bar-carbs" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 45%"></div>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-borderDark">
+                        <p class="text-xs text-gray-400" id="diet-tip"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 5: System codziennych nawyków         -->
+        <!-- ========================================= -->
+        <section id="tab-5" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 5 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">System codziennych nawyków</h2>
+                    <p class="text-gray-400 text-sm mt-1">Odznaczaj wykonane nawyki — postęp zapisuje się automatycznie na bieżący dzień.</p>
+                </div>
+                <button onclick="copyPrompt(5)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <div class="bg-card border border-borderDark rounded-2xl p-6 mb-6">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Dzisiejsza realizacja</h3>
+                        <p class="text-xs text-gray-400" id="habit-date-label">—</p>
+                    </div>
+                    <div class="text-right">
+                        <span id="habit-progress-text" class="text-3xl font-extrabold text-accent-light">0%</span>
+                        <p id="habit-count-text" class="text-xs text-gray-400">0 / 6 nawyków</p>
+                    </div>
+                </div>
+                <div class="w-full h-3.5 bg-obsidian rounded-full overflow-hidden">
+                    <div id="habit-progress-bar" class="h-full bg-gradient-to-r from-accent-dark to-accent-light rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="habits-container"></div>
+
+            <div class="mt-5 flex justify-end">
+                <button onclick="resetTodayHabits()" class="text-xs font-medium text-gray-400 hover:text-white bg-card hover:bg-cardHover border border-borderDark px-4 py-2 rounded-xl transition">
+                    Odznacz wszystkie dzisiejsze nawyki
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 6: Lepsza regeneracja                 -->
+        <!-- ========================================= -->
+        <section id="tab-6" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 6 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Lepsza regeneracja</h2>
+                    <p class="text-gray-400 text-sm mt-1">Oceń swój sen, stres i energię, aby otrzymać dopasowane wskazówki regeneracyjne.</p>
+                </div>
+                <button onclick="copyPrompt(6)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-medium text-sm shadow-lg shadow-accent/25 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj prompt AI
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-card border border-borderDark rounded-2xl p-6 space-y-6">
+                    <h3 class="text-lg font-semibold text-white">Ankieta regeneracji</h3>
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300">Średnia długość snu</label>
+                            <span class="text-sm font-bold text-accent-light"><span id="val-sleep">7</span> godz.</span>
+                        </div>
+                        <input type="range" id="rec-sleep" min="4" max="10" step="0.5" value="7" class="w-full accent-violet-500" oninput="updateRecovery()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300">Poziom stresu (1 = niski, 10 = bardzo wysoki)</label>
+                            <span class="text-sm font-bold text-accent-light"><span id="val-stress">5</span> / 10</span>
+                        </div>
+                        <input type="range" id="rec-stress" min="1" max="10" step="1" value="5" class="w-full accent-violet-500" oninput="updateRecovery()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300">Poziom energii w ciągu dnia (1–10)</label>
+                            <span class="text-sm font-bold text-accent-light"><span id="val-energy">6</span> / 10</span>
+                        </div>
+                        <input type="range" id="rec-energy" min="1" max="10" step="1" value="6" class="w-full accent-violet-500" oninput="updateRecovery()">
+                    </div>
+                </div>
+
+                <div class="bg-card border border-borderDark rounded-2xl p-6 flex flex-col">
+                    <div class="flex items-center justify-between mb-4 pb-4 border-b border-borderDark">
+                        <div>
+                            <h3 class="text-lg font-semibold text-white">Indeks Regeneracji</h3>
+                            <p class="text-xs text-gray-400">Wpływa bezpośrednio na tempo redukcji tłuszczu</p>
+                        </div>
+                        <div class="text-3xl font-extrabold text-white" id="rec-score">—</div>
+                    </div>
+                    <div id="rec-tips" class="space-y-3 flex-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================= -->
+        <!-- TAB 7: Twój plan długoterminowy           -->
+        <!-- ========================================= -->
+        <section id="tab-7" class="tab-content">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent-light border border-accent/30 mb-2">
+                        Filar 7 / 7
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Twój plan długoterminowy</h2>
+                    <p class="text-gray-400 text-sm mt-1">Podsumowanie całego systemu oraz gotowy Master-Prompt AI z Twoimi danymi i stanem stawów.</p>
+                </div>
+                <button onclick="copyPrompt(7)" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-accent-dark to-accent-light hover:opacity-90 text-white font-semibold text-sm shadow-lg shadow-accent/30 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Kopiuj gotowy prompt AI
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-card border border-borderDark rounded-2xl p-4">
+                    <p class="text-xs text-gray-400">Waga start → cel</p>
+                    <p class="text-lg font-bold text-white mt-1" id="sum-weights">—</p>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-4">
+                    <p class="text-xs text-gray-400">Cel kaloryczny</p>
+                    <p class="text-lg font-bold text-accent-light mt-1" id="sum-kcal">—</p>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-4">
+                    <p class="text-xs text-gray-400">Plan treningowy</p>
+                    <p class="text-lg font-bold text-white mt-1" id="sum-workout">—</p>
+                </div>
+                <div class="bg-card border border-borderDark rounded-2xl p-4">
+                    <p class="text-xs text-gray-400">Regeneracja / Nawyki</p>
+                    <p class="text-lg font-bold text-emerald-400 mt-1" id="sum-status">—</p>
+                </div>
+            </div>
+
+            <div class="bg-card border border-accent/40 rounded-2xl p-6 shadow-xl shadow-accent/5">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-accent-light animate-pulse"></span>
+                        Twój gotowy Master-Prompt AI
+                    </h3>
+                    <span class="text-xs text-gray-400">Dane i stan stawów podstawione automatycznie</span>
+                </div>
+                <textarea id="master-prompt-text" readonly rows="10" class="w-full bg-obsidian border border-borderDark rounded-xl p-4 text-sm text-gray-200 leading-relaxed font-mono outline-none resize-none"></textarea>
+                <div class="mt-4 flex flex-wrap gap-3 justify-end">
+                    <button onclick="copyPrompt(7)" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-light text-white font-semibold text-sm transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                        Kopiuj do schowka
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        const STORAGE_KEY = 'transformai_data_v2';
+
+        const TABS = [
+            { id: 1, title: 'Tryb przemiany', short: '1. Profil', icon: 'M13 10V3L4 14h7v7l9-11h-7z' },
+            { id: 2, title: 'Analiza sylwetki', short: '2. Analiza', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+            { id: 3, title: 'Plan treningowy', short: '3. Trening', icon: 'M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+            { id: 4, title: 'Dieta i makro', short: '4. Makro', icon: 'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4' },
+            { id: 5, title: 'Codzienne nawyki', short: '5. Nawyki', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
+            { id: 6, title: 'Lepsza regeneracja', short: '6. Sen/Stres', icon: 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z' },
+            { id: 7, title: 'Plan długoterminowy', short: '7. Master Plan', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' }
+        ];
+
+        const JOINTS_META = [
+            { key: 'knee', label: 'Staw kolanowy' },
+            { key: 'hip', label: 'Staw biodrowy' },
+            { key: 'shoulder', label: 'Staw barkowy' },
+            { key: 'wrist', label: 'Nadgarstki' }
+        ];
+
+        const JOINT_LEVELS = [
+            { value: 'ok', label: 'Sprawny', badgeClass: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30', activeBtn: 'bg-emerald-500/20 border-emerald-500 text-emerald-300' },
+            { value: 'limited', label: 'Ograniczony / dyskomfort', badgeClass: 'text-amber-400 bg-amber-500/15 border-amber-500/30', activeBtn: 'bg-amber-500/20 border-amber-500 text-amber-300' },
+            { value: 'offload', label: 'Wymaga pełnego odciążenia', badgeClass: 'text-red-400 bg-red-500/15 border-red-500/30', activeBtn: 'bg-red-500/20 border-red-500 text-red-300' }
+        ];
+
+        const HABITS_LIST = [
+            { id: 'water', title: 'Nawodnienie (min. 2.5L wody)', desc: 'Wypij szklankę wody zaraz po przebudzeniu.' },
+            { id: 'steps', title: 'Aktywność (min. 8 000 kroków)', desc: 'Spacer po posiłku lub w przerwie od pracy.' },
+            { id: 'protein', title: 'Białko w każdym głównym posiłku', desc: 'Chroni mięśnie i zwiększa uczucie sytości.' },
+            { id: 'sleep', title: 'Sen 7–8 godzin (bez ekranów 30m przed)', desc: 'Klucz do regeneracji i niższego kortyzolu.' },
+            { id: 'workout', title: 'Trening / Aktywna regeneracja', desc: 'Zgodnie z planem tygodniowym lub rozciąganie.' },
+            { id: 'meals', title: 'Regularne pory posiłków (zero podjadania)', desc: 'Utrzymuje stabilny poziom glukozy.' }
+        ];
+
+        const defaultState = {
+            age: 30,
+            gender: 'male',
+            height: 180,
+            weight: 88,
+            targetWeight: 78,
+            activity: 1.55,
+            goal: 'redukcja',
+            lifestyle: 'Praca biurowa 8h dziennie, chcę trenować po pracy i mieć proste posiłki.',
+            workoutDays: 3,
+            workoutLevel: 'sredniozaawansowany',
+            diet: 'standard',
+            sleepHours: 7,
+            stressLevel: 5,
+            energyLevel: 6,
+            habits: {},
+            joints: {
+                knee: 'ok',
+                hip: 'ok',
+                shoulder: 'ok',
+                wrist: 'ok'
+            }
+        };
+
+        let state = loadState();
+        let activeTab = 1;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('transformai_data_v1');
+                if (!raw) return JSON.parse(JSON.stringify(defaultState));
+                const parsed = JSON.parse(raw);
+                return {
+                    ...JSON.parse(JSON.stringify(defaultState)),
+                    ...parsed,
+                    joints: { ...defaultState.joints, ...(parsed.joints || {}) }
+                };
+            } catch (e) {
+                return JSON.parse(JSON.stringify(defaultState));
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Błąd zapisu do localStorage', e);
+            }
+        }
+
+        function getTodayKey() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getJointLevelMeta(val) {
+            return JOINT_LEVELS.find(l => l.value === val) || JOINT_LEVELS[0];
+        }
+
+        function getJointStatusInfo() {
+            const m = calculateMetrics();
+            const restrictedJoints = JOINTS_META.filter(j => state.joints[j.key] !== 'ok');
+            const isHighBmi = m.bmi >= 30;
+            const needsLowImpact = isHighBmi || restrictedJoints.length > 0;
+            return { isHighBmi, restrictedJoints, needsLowImpact };
+        }
+
+        function getJointsPromptSnippet() {
+            const { isHighBmi, needsLowImpact } = getJointStatusInfo();
+            const parts = JOINTS_META.map(j => {
+                const meta = getJointLevelMeta(state.joints[j.key]);
+                return `${j.label}: ${meta.label}`;
+            });
+            let text = `Stan stawów — ${parts.join(', ')}.`;
+            if (needsLowImpact) {
+                const reasons = [];
+                if (isHighBmi) reasons.push('BMI ≥ 30');
+                if (JOINTS_META.some(j => state.joints[j.key] !== 'ok')) reasons.push('zgłoszone ograniczenia stawów');
+                text += ` WAŻNE: Zastosuj bezpieczny trening LOW-IMPACT bez skoków i przeciążeń (${reasons.join(' oraz ')}) oraz dobierz zamienniki chroniące wskazane stawy.`;
+            }
+            return text;
+        }
+
+        // ==========================================
+        // TOAST & CLIPBOARD
+        // ==========================================
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const message = document.getElementById('toast-message');
+            message.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        function copyTextToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Prompt AI skopiowany do schowka!');
+            } catch (err) {
+                showToast('Nie udało się skopiować tekstu.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==========================================
+        // NAVIGATION
+        // ==========================================
+        function renderNavigation() {
+            const desktopNav = document.getElementById('desktop-nav');
+            const mobileNav = document.getElementById('mobile-nav');
+            desktopNav.innerHTML = '';
+            mobileNav.innerHTML = '';
+
+            TABS.forEach(tab => {
+                const isActive = tab.id === activeTab;
+                const dBtn = document.createElement('button');
+                dBtn.onclick = () => switchTab(tab.id);
+                dBtn.className = `w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                    isActive
+                    ? 'bg-accent text-white shadow-md shadow-accent/25'
+                    : 'text-gray-400 hover:text-white hover:bg-card'
+                }`;
+                dBtn.innerHTML = `
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${tab.icon}"></path>
+                    </svg>
+                    <span class="truncate">${tab.id}. ${tab.title}</span>
+                `;
+                desktopNav.appendChild(dBtn);
+
+                const mBtn = document.createElement('button');
+                mBtn.onclick = () => switchTab(tab.id);
+                mBtn.className = `whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition border ${
+                    isActive
+                    ? 'bg-accent border-accent text-white shadow-sm'
+                    : 'bg-card border-borderDark text-gray-400'
+                }`;
+                mBtn.textContent = tab.short;
+                mobileNav.appendChild(mBtn);
+            });
+        }
+
+        function switchTab(id) {
+            activeTab = id;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`tab-${id}`);
+            if (target) target.classList.add('active');
+            renderNavigation();
+            updateAllViews();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // CALCULATIONS
+        // ==========================================
+        function calculateMetrics() {
+            const heightM = state.height / 100;
+            const bmi = state.weight / (heightM * heightM);
+
+            let bmr = (10 * state.weight) + (6.25 * state.height) - (5 * state.age);
+            bmr += (state.gender === 'male') ? 5 : -161;
+
+            const tdee = bmr * state.activity;
+
+            let deficitMultiplier = 0.80;
+            if (state.goal === 'rekompozycja') deficitMultiplier = 0.90;
+            if (state.goal === 'szybka_redukcja') deficitMultiplier = 0.75;
+
+            const targetKcal = Math.max(1200, Math.round(tdee * deficitMultiplier));
+            const deficitKcal = Math.round(tdee - targetKcal);
+            const diffKg = Math.max(0, state.weight - state.targetWeight);
+            const weeklyLossKg = (deficitKcal * 7) / 7700;
+            const estimatedWeeks = weeklyLossKg > 0 ? Math.ceil(diffKg / weeklyLossKg) : 0;
+
+            return {
+                bmi: isFinite(bmi) ? bmi : 0,
+                bmr: Math.round(bmr),
+                tdee: Math.round(tdee),
+                targetKcal,
+                deficitKcal,
+                diffKg: diffKg.toFixed(1),
+                estimatedWeeks
+            };
+        }
+
+        function getBmiCategory(bmi) {
+            if (bmi < 18.5) return { label: 'Niedowaga', color: 'text-blue-400' };
+            if (bmi < 25) return { label: 'Waga prawidłowa', color: 'text-emerald-400' };
+            if (bmi < 30) return { label: 'Nadwaga', color: 'text-yellow-400' };
+            return { label: 'Otyłość', color: 'text-red-400' };
+        }
+
+        function calculateMacros(targetKcal) {
+            let pRatio = 0.30, fRatio = 0.25, cRatio = 0.45;
+            if (state.diet === 'wegetarianska') {
+                pRatio = 0.25; fRatio = 0.30; cRatio = 0.45;
+            } else if (state.diet === 'keto') {
+                pRatio = 0.30; fRatio = 0.65; cRatio = 0.05;
+            }
+            const proteinG = Math.round((targetKcal * pRatio) / 4);
+            const fatG = Math.round((targetKcal * fRatio) / 9);
+            const carbsG = Math.round((targetKcal * cRatio) / 4);
+
+            return {
+                proteinG, fatG, carbsG,
+                pPct: Math.round(pRatio * 100),
+                fPct: Math.round(fRatio * 100),
+                cPct: Math.round(cRatio * 100)
+            };
+        }
+
+        // ==========================================
+        // JOINT SAFETY UI & LOGIC
+        // ==========================================
+        function setJointStatus(jointKey, value) {
+            state.joints[jointKey] = value;
+            saveState();
+            updateAllViews();
+            const jMeta = JOINTS_META.find(j => j.key === jointKey);
+            const lMeta = getJointLevelMeta(value);
+            showToast(`${jMeta.label}: ${lMeta.label}`);
+        }
+
+        function renderJointsUI() {
+            const profileGrid = document.getElementById('profile-joints-preview');
+            if (profileGrid) {
+                profileGrid.innerHTML = JOINTS_META.map(j => {
+                    const meta = getJointLevelMeta(state.joints[j.key]);
+                    const shortLabel = state.joints[j.key] === 'ok' ? 'Sprawny' : state.joints[j.key] === 'limited' ? 'Ograniczony' : 'Odciążenie';
+                    return `
+                        <div class="bg-obsidian border border-borderDark rounded-xl p-3 flex flex-col gap-1.5">
+                            <span class="text-[11px] text-gray-400">${j.label}</span>
+                            <span class="inline-flex self-start px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}">${shortLabel}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const selectorGrid = document.getElementById('joints-selector-grid');
+            if (selectorGrid) {
+                selectorGrid.innerHTML = JOINTS_META.map(j => {
+                    const currentVal = state.joints[j.key];
+                    return `
+                        <div class="bg-obsidian border border-borderDark rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-semibold text-white">${j.label}</span>
+                                <span class="text-[11px] px-2 py-0.5 rounded-full border ${getJointLevelMeta(currentVal).badgeClass}">
+                                    ${currentVal === 'ok' ? 'OK' : currentVal === 'limited' ? 'Ochrona' : 'Odciążenie'}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                ${JOINT_LEVELS.map(lvl => {
+                                    const active = currentVal === lvl.value;
+                                    return `
+                                        <button onclick="setJointStatus('${j.key}', '${lvl.value}')"
+                                            class="px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition text-center leading-tight ${
+                                                active
+                                                ? lvl.activeBtn
+                                                : 'bg-card border-borderDark text-gray-400 hover:text-white hover:border-gray-500'
+                                            }">
+                                            ${lvl.label}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const { isHighBmi, restrictedJoints, needsLowImpact } = getJointStatusInfo();
+            const banner = document.getElementById('low-impact-banner');
+            const reasonEl = document.getElementById('low-impact-reason');
+            const sidebarMode = document.getElementById('sidebar-joint-mode');
+
+            if (needsLowImpact) {
+                banner.classList.remove('hidden');
+                const reasons = [];
+                if (isHighBmi) reasons.push(`Twoje BMI wynosi ${calculateMetrics().bmi.toFixed(1)} (≥ 30)`);
+                if (restrictedJoints.length > 0) {
+                    reasons.push(`ochrona dla: ${restrictedJoints.map(j => j.label.toLowerCase()).join(', ')}`);
+                }
+                reasonEl.textContent = `Wykryto potrzebę treningu oszczędzającego stawy (${reasons.join(' oraz ')}). W planie treningowym automatycznie podmieniliśmy najbardziej obciążające ćwiczenia i wyłączyliśmy interwały uderzeniowe.`;
+                sidebarMode.textContent = 'Low-Impact';
+                sidebarMode.className = 'font-semibold text-amber-400';
+            } else {
+                banner.classList.add('hidden');
+                sidebarMode.textContent = 'Standard';
+                sidebarMode.className = 'font-semibold text-emerald-400';
+            }
+        }
+
+        // ==========================================
+        // FORM HANDLERS & VIEWS
+        // ==========================================
+        function populateFormInputs() {
+            document.getElementById('input-age').value = state.age;
+            document.getElementById('input-gender').value = state.gender;
+            document.getElementById('input-height').value = state.height;
+            document.getElementById('input-weight').value = state.weight;
+            document.getElementById('input-target-weight').value = state.targetWeight;
+            document.getElementById('input-activity').value = state.activity;
+            document.getElementById('input-goal').value = state.goal;
+            document.getElementById('input-lifestyle').value = state.lifestyle;
+
+            document.getElementById('workout-days').value = state.workoutDays;
+            document.getElementById('workout-level').value = state.workoutLevel;
+
+            document.getElementById('rec-sleep').value = state.sleepHours;
+            document.getElementById('rec-stress').value = state.stressLevel;
+            document.getElementById('rec-energy').value = state.energyLevel;
+        }
+
+        function saveProfileAndRecalculate(showMsg = false) {
+            state.age = Math.max(14, Number(document.getElementById('input-age').value) || 30);
+            state.gender = document.getElementById('input-gender').value;
+            state.height = Math.max(120, Number(document.getElementById('input-height').value) || 180);
+            state.weight = Math.max(35, Number(document.getElementById('input-weight').value) || 80);
+            state.targetWeight = Math.max(35, Number(document.getElementById('input-target-weight').value) || 75);
+            state.activity = Number(document.getElementById('input-activity').value) || 1.55;
+            state.goal = document.getElementById('input-goal').value;
+            state.lifestyle = document.getElementById('input-lifestyle').value.trim();
+
+            saveState();
+            updateAllViews();
+            if (showMsg) showToast('Profil zapisany i system przeliczony!');
+        }
+
+        function saveWorkoutPrefs() {
+            state.workoutDays = Number(document.getElementById('workout-days').value);
+            state.workoutLevel = document.getElementById('workout-level').value;
+            saveState();
+            renderWorkoutPlan();
+            updateMasterPrompt();
+        }
+
+        function setDiet(dietType) {
+            state.diet = dietType;
+            saveState();
+            updateDietView();
+            updateMasterPrompt();
+        }
+
+        function updateDietView() {
+            const metrics = calculateMetrics();
+            const macros = calculateMacros(metrics.targetKcal);
+
+            document.querySelectorAll('.diet-btn').forEach(btn => {
+                btn.classList.remove('bg-accent/15', 'border-accent', 'shadow-lg', 'shadow-accent/10');
+                btn.classList.add('bg-card', 'border-borderDark');
+            });
+            const activeBtn = document.getElementById(`diet-btn-${state.diet}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-card', 'border-borderDark');
+                activeBtn.classList.add('bg-accent/15', 'border-accent', 'shadow-lg', 'shadow-accent/10');
+            }
+
+            document.getElementById('macro-kcal').textContent = metrics.targetKcal;
+            document.getElementById('macro-deficit-badge').textContent = `Deficyt: -${metrics.deficitKcal} kcal / dzień`;
+
+            document.getElementById('macro-protein').textContent = macros.proteinG;
+            document.getElementById('macro-protein-pct').textContent = `(${macros.pPct}%)`;
+            document.getElementById('bar-protein').style.width = `${macros.pPct}%`;
+
+            document.getElementById('macro-fat').textContent = macros.fatG;
+            document.getElementById('macro-fat-pct').textContent = `(${macros.fPct}%)`;
+            document.getElementById('bar-fat').style.width = `${macros.fPct}%`;
+
+            document.getElementById('macro-carbs').textContent = macros.carbsG;
+            document.getElementById('macro-carbs-pct').textContent = `(${macros.cPct}%)`;
+            document.getElementById('bar-carbs').style.width = `${macros.cPct}%`;
+
+            const tips = {
+                standard: 'Wskazówka: Rozłóż białko równomiernie na 3–4 posiłki, a większą porcję węglowodanów zjedz przed i po treningu.',
+                wegetarianska: 'Wskazówka: Łącz strączki z produktami zbożowymi oraz sięgaj po skyr, tofu, jaja i odżywki białkowe, aby domknąć pulę białka.',
+                keto: 'Wskazówka: Zadbaj o odpowiednią podaż elektrolitów (sód, potas, magnez) oraz dużą ilość zielonych warzyw liściastych.'
+            };
+            document.getElementById('diet-tip').textContent = tips[state.diet];
+        }
+
+        // Intelligent exercise substitution based on joints & BMI
+        function adaptExercise(ex) {
+            const j = state.joints;
+            const { isHighBmi } = getJointStatusInfo();
+            const lower = ex.toLowerCase();
+
+            // Knees
+            if (j.knee !== 'ok') {
+                if (lower.includes('przysiad') || lower.includes('wykrok') || lower.includes('suwnic')) {
+                    const replacement = j.knee === 'offload'
+                        ? 'Mostek biodrowy na macie / wyprosty nóg na krześle 3x12'
+                        : 'Mostek biodrowy (glute bridge) lub siad do krzesła 3x12';
+                    return { text: replacement, replaced: true, reason: 'ochrona kolan' };
+                }
+            }
+            // Hips
+            if (j.hip !== 'ok') {
+                if (lower.includes('martwy ciąg') || lower.includes('hip thrust') || lower.includes('wykrok')) {
+                    return { text: 'Uginanie nóg leżąc / odwodzenie bioder z gumą 3x12', replaced: true, reason: 'ochrona bioder' };
+                }
+            }
+            // Shoulders
+            if (j.shoulder !== 'ok') {
+                if (lower.includes('wyciskanie żołnierskie') || lower.includes('wyciskanie hantli barki') || lower.includes('ohp') || lower.includes('pompki na poręczach')) {
+                    return { text: 'Rozpiętki z gumą / wznosy w oparciu o ścianę 3x12', replaced: true, reason: 'ochrona barków' };
+                }
+                if (lower.includes('wyciskanie sztangi') || lower.includes('wyciskanie na ławce')) {
+                    return { text: 'Wyciskanie neutralne na maszynie / rozpiętki leżąc 3x12', replaced: true, reason: 'ochrona barków' };
+                }
+            }
+            // Wrists
+            if (j.wrist !== 'ok') {
+                if (lower.includes('pompki')) {
+                    return { text: 'Pompki przy ścianie na pięściach lub rozpiętki 3x12', replaced: true, reason: 'ochrona nadgarstków' };
+                }
+                if (lower.includes('plank') || lower.includes('deska')) {
+                    return { text: 'Deska na przedramionach (lub przy blacie) 3x35s', replaced: true, reason: 'ochrona nadgarstków' };
+                }
+            }
+            // Low-impact cardio
+            if ((isHighBmi || j.knee !== 'ok' || j.hip !== 'ok') && (lower.includes('interwał') || lower.includes('cardio'))) {
+                return { text: 'Rower stacjonarny lub szybki marsz (low-impact) 20 min', replaced: true, reason: 'tryb low-impact' };
+            }
+            return { text: ex, replaced: false, reason: '' };
+        }
+
+        function renderWorkoutPlan() {
+            const days = state.workoutDays;
+            const level = state.workoutLevel;
+            const grid = document.getElementById('workout-grid');
+            const modBanner = document.getElementById('workout-modifications-banner');
+            const modList = document.getElementById('workout-modifications-list');
+
+            const plans = {
+                2: [
+                    { day: 'Poniedziałek', title: 'FBW A (Siła + Core)', ex: ['Przysiady z hantlami / sztangą 3x10', 'Wyciskanie na ławce 3x10', 'Wiosłowanie hantlem 3x12', 'Plank 3x45s'] },
+                    { day: 'Czwartek', title: 'FBW B (Rzeźba + Cardio)', ex: ['Martwy ciąg rumuński 3x10', 'Wyciskanie żołnierskie 3x12', 'Ściąganie drążka / Podciąganie 3x10', 'Interwały 15 min'] }
+                ],
+                3: [
+                    { day: 'Poniedziałek', title: 'FBW A', ex: ['Przysiady 4x8', 'Wyciskanie sztangi na płaskiej 3x10', 'Wiosłowanie w opadzie 3x10', 'Wznosy bokiem 3x15'] },
+                    { day: 'Środa', title: 'FBW B', ex: ['Wykroki chodzone 3x12', 'Wyciskanie hantli skos 3x10', 'Podciąganie / Drążek 3x10', 'Deska boczna 3x40s'] },
+                    { day: 'Piątek', title: 'FBW C + Cardio', ex: ['Martwy ciąg klasyczny 3x6', 'Pompki na poręczach 3x10', 'Przyciąganie linki do twarzy 3x15', '20 min szybki marsz'] }
+                ],
+                4: [
+                    { day: 'Poniedziałek', title: 'Góra A (Siła)', ex: ['Wyciskanie sztangi 4x6', 'Wiosłowanie sztangą 4x8', 'Wyciskanie hantli barki 3x10', 'Biceps + Triceps 3x12'] },
+                    { day: 'Wtorek', title: 'Dół A', ex: ['Przysiady 4x8', 'Martwy ciąg rumuński 3x10', 'Wypychanie na suwnicy 3x12', 'Łydki 4x15'] },
+                    { day: 'Czwartek', title: 'Góra B (Hipertrofia)', ex: ['Wyciskanie hantli skos 3x12', 'Ściąganie drążka 3x12', 'Rozpiętki 3x15', 'Wznosy bokiem 4x15'] },
+                    { day: 'Piątek', title: 'Dół B + Core', ex: ['Przysiad bułgarski 3x10', 'Uginanie nóg leżąc 3x12', 'Allahy (brzuch) 3x15', 'Cardio 20 min'] }
+                ],
+                5: [
+                    { day: 'Poniedziałek', title: 'Push (Klatka/Barki/Triceps)', ex: ['Wyciskanie sztangi 4x8', 'Wyciskanie hantli skos 3x10', 'Wznosy bokiem 4x15', 'Prostowanie na wyciągu 3x12'] },
+                    { day: 'Wtorek', title: 'Pull (Plecy/Biceps)', ex: ['Podciąganie / Drążek 4x8', 'Wiosłowanie hantlem 3x10', 'Face pull 3x15', 'Uginanie hantli 3x12'] },
+                    { day: 'Środa', title: 'Legs (Nogi/Brzuch)', ex: ['Przysiady 4x8', 'Martwy ciąg rumuński 3x10', 'Wyprosty nóg 3x12', 'Plank 3x60s'] },
+                    { day: 'Piątek', title: 'Upper (Góra ciała)', ex: ['Pompki na poręczach 3x10', 'Wiosłowanie maszyną 3x12', 'OHP hantlami 3x10', 'Superseria ramion 3x12'] },
+                    { day: 'Sobota', title: 'Lower + Cardio', ex: ['Wykroki 3x12', 'Hip thrust 3x12', 'Wspięcia na palce 4x15', 'Ergometr / Rower 25 min'] }
+                ]
+            };
+
+            const levelNote = {
+                poczatkujacy: 'Tempo spokojne, 90s przerwy, focus na technice.',
+                sredniozaawansowany: 'Progresja ciężaru co tydzień, 60–90s przerwy.',
+                zaawansowany: 'Blisko upadku mięśniowego (RIR 1–2), 60–120s przerwy.'
+            };
+
+            const activeModifications = new Set();
+            const selected = plans[days] || plans[3];
+
+            grid.innerHTML = selected.map(item => {
+                const adaptedList = item.ex.map(e => {
+                    const res = adaptExercise(e);
+                    if (res.replaced) activeModifications.add(`${res.reason}: ${e} → ${res.text}`);
+                    return res;
+                });
+
+                return `
+                <div class="bg-card border border-borderDark hover:border-accent/40 rounded-2xl p-5 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-accent-light">${item.day}</span>
+                            <span class="w-2 h-2 rounded-full bg-accent"></span>
+                        </div>
+                        <h4 class="text-base font-bold text-white mb-3">${item.title}</h4>
+                        <ul class="space-y-2.5 text-sm text-gray-300">
+                            ${adaptedList.map(a => `
+                                <li class="flex items-start gap-2">
+                                    <span class="${a.replaced ? 'text-emerald-400' : 'text-accent-light'} mt-0.5 shrink-0">${a.replaced ? '✓' : '•'}</span>
+                                    <span class="leading-snug">
+                                        ${a.text}
+                                        ${a.replaced ? `<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${a.reason}</span>` : ''}
+                                    </span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-4 pt-3 border-t border-borderDark">${levelNote[level]}</p>
+                </div>`;
+            }).join('');
+
+            if (activeModifications.size > 0) {
+                modBanner.classList.remove('hidden');
+                modList.innerHTML = Array.from(activeModifications).map(m => `<li>• ${m}</li>`).join('');
+            } else {
+                modBanner.classList.add('hidden');
+            }
+        }
+
+        function renderHabits() {
+            const todayKey = getTodayKey();
+            const todayHabits = state.habits[todayKey] || {};
+            const container = document.getElementById('habits-container');
+            document.getElementById('habit-date-label').textContent = `Data: ${todayKey}`;
+
+            let completed = 0;
+            container.innerHTML = HABITS_LIST.map(h => {
+                const isChecked = !!todayHabits[h.id];
+                if (isChecked) completed++;
+                return `
+                    <label class="cursor-pointer block">
+                        <input type="checkbox" class="habit-checkbox hidden" ${isChecked ? 'checked' : ''} onchange="toggleHabit('${h.id}')">
+                        <div class="bg-card border border-borderDark rounded-2xl p-4 flex items-center gap-4 transition hover:bg-cardHover">
+                            <div class="check-circle w-6 h-6 rounded-full border-2 border-gray-600 flex items-center justify-center shrink-0 transition">
+                                <svg class="check-icon w-3.5 h-3.5 text-white opacity-0 transform scale-75 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="habit-title text-sm font-semibold text-white transition">${h.title}</p>
+                                <p class="text-xs text-gray-400 mt-0.5">${h.desc}</p>
+                            </div>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+
+            const pct = Math.round((completed / HABITS_LIST.length) * 100);
+            document.getElementById('habit-progress-text').textContent = `${pct}%`;
+            document.getElementById('habit-count-text').textContent = `${completed} / ${HABITS_LIST.length} nawyków`;
+            document.getElementById('habit-progress-bar').style.width = `${pct}%`;
+            document.getElementById('sidebar-habit-pct').textContent = `${pct}%`;
+            document.getElementById('sidebar-habit-bar').style.width = `${pct}%`;
+            return pct;
+        }
+
+        function toggleHabit(id) {
+            const todayKey = getTodayKey();
+            if (!state.habits[todayKey]) state.habits[todayKey] = {};
+            state.habits[todayKey][id] = !state.habits[todayKey][id];
+            saveState();
+            renderHabits();
+            updateSummaryTab();
+        }
+
+        function resetTodayHabits() {
+            const todayKey = getTodayKey();
+            state.habits[todayKey] = {};
+            saveState();
+            renderHabits();
+            updateSummaryTab();
+            showToast('Zresetowano dzisiejsze nawyki.');
+        }
+
+        function updateRecovery() {
+            const sleep = Number(document.getElementById('rec-sleep').value);
+            const stress = Number(document.getElementById('rec-stress').value);
+            const energy = Number(document.getElementById('rec-energy').value);
+
+            state.sleepHours = sleep;
+            state.stressLevel = stress;
+            state.energyLevel = energy;
+            saveState();
+
+            document.getElementById('val-sleep').textContent = sleep;
+            document.getElementById('val-stress').textContent = stress;
+            document.getElementById('val-energy').textContent = energy;
+
+            const sleepPts = Math.min(40, (sleep / 8) * 40);
+            const stressPts = ((11 - stress) / 10) * 30;
+            const energyPts = (energy / 10) * 30;
+            const score = Math.round(sleepPts + stressPts + energyPts);
+
+            const scoreEl = document.getElementById('rec-score');
+            scoreEl.textContent = `${score}/100`;
+            scoreEl.className = `text-3xl font-extrabold ${score >= 75 ? 'text-emerald-400' : score >= 50 ? 'text-yellow-400' : 'text-red-400'}`;
+
+            const tips = [];
+            if (sleep < 7) tips.push({ title: 'Wydłuż sen o 30–60 minut', desc: 'Zbyt krótki sen podnosi grelinę (hormon głodu) i utrudnia spalanie tłuszczu.' });
+            else tips.push({ title: 'Świetna długość snu!', desc: 'Utrzymuj stałe pory kładzenia się spać i wstawania również w weekendy.' });
+
+            if (stress >= 7) tips.push({ title: 'Zredukuj kortyzol wieczorem', desc: 'Wprowadź 10 min spaceru po kolacji, oddychanie pudełkowe (4-4-4-4) lub ograniczenie kofeiny po 14:00.' });
+            else tips.push({ title: 'Stabilny poziom stresu', desc: 'Twój układ nerwowy jest w dobrym stanie do efektywnej rekompozycji.' });
+
+            if (energy <= 5) tips.push({ title: 'Sprawdź nawodnienie i deficyt', desc: 'Niska energia może oznaczać zbyt głęboki deficyt kaloryczny lub za małą ilość elektrolitów.' });
+
+            document.getElementById('rec-tips').innerHTML = tips.map(t => `
+                <div class="bg-obsidian border border-borderDark rounded-xl p-4">
+                    <h4 class="text-sm font-semibold text-white mb-1">${t.title}</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">${t.desc}</p>
+                </div>
+            `).join('');
+
+            updateSummaryTab();
+            updateMasterPrompt();
+        }
+
+        // ==========================================
+        // PROMPTS GENERATOR (WITH JOINTS)
+        // ==========================================
+        function getPromptText(num) {
+            const m = calculateMetrics();
+            const macros = calculateMacros(m.targetKcal);
+            const genderPl = state.gender === 'male' ? 'mężczyzna' : 'kobieta';
+            const goalMap = {
+                redukcja: 'redukcja tkanki tłuszczowej',
+                rekompozycja: 'rekompozycja sylwetki',
+                szybka_redukcja: 'szybka redukcja wagi'
+            };
+            const goalText = `${goalMap[state.goal]} (z ${state.weight} kg do ${state.targetWeight} kg)`;
+            const jointsSnippet = getJointsPromptSnippet();
+
+            switch (num) {
+                case 1:
+                    return `Wciel się w topowego trenera przemiany sylwetki, który pomaga budować szczupłe, silne i wysportowane ciało dzięki uporządkowanemu systemowi treningu, odżywiania i regeneracji.\n\nOd teraz prowadź mnie krok po kroku jak profesjonalny trener nastawiony na długoterminowe efekty. Mój wiek: ${state.age} lat. Moja płeć: ${genderPl}. Mój wzrost: ${state.height} cm. Moja waga: ${state.weight} kg. Mój cel: ${goalText}.\n\n${jointsSnippet}`;
+                case 2:
+                    return `Wciel się w specjalistę od przemiany sylwetki. Na podstawie moich danych (${state.age} lat, ${genderPl}, ${state.height} cm, ${state.weight} kg, poziom aktywności PAL ${state.activity}, BMI ${m.bmi.toFixed(1)}, TDEE ${m.tdee} kcal) oceń moją obecną formę i wskaż najważniejsze obszary do poprawy, żeby osiągnąć szczupłą i silną sylwetkę.\n\n${jointsSnippet}`;
+                case 3:
+                    return `Stwórz uporządkowany tygodniowy plan treningowy dopasowany do mojego celu (${goalText}), dni, w które mogę ćwiczyć (${state.workoutDays} dni w tygodniu), i poziomu zaawansowania (${state.workoutLevel}). Skup się na budowie mięśni, poprawie kondycji i redukcji zbędnej tkanki tłuszczowej.\n\n${jointsSnippet}`;
+                case 4:
+                    return `Wciel się w dietetyka specjalizującego się w rekompozycji sylwetki. Ułóż realistyczny plan żywieniowy na podstawie moich danych (${state.age} lat, ${state.height} cm, ${state.weight} kg, cel: ${m.targetKcal} kcal, B: ${macros.proteinG}g, T: ${macros.fatG}g, W: ${macros.carbsG}g), preferencji żywieniowych (${state.diet}) i celu przemiany (${goalText}), tak aby dieta wspierała spalanie tłuszczu przy utrzymaniu lub budowie mięśni.\n\n${jointsSnippet}`;
+                case 5:
+                    return `Stwórz system codziennych nawyków, który wspiera mój cel przemiany sylwetki (${goalText}). Uwzględnij nawodnienie, sen (${state.sleepHours}h), pory posiłków, poziom aktywności i regularność treningów (${state.workoutDays}x/tydz.), żeby utrzymać stałe postępy.\n\n${jointsSnippet}`;
+                case 6:
+                    return `Przeanalizuj mój obecny styl życia (śpię średnio ${state.sleepHours}h, poziom stresu ${state.stressLevel}/10, energia ${state.energyLevel}/10, styl życia: ${state.lifestyle}) i zaproponuj zmiany w regeneracji, które wspierają budowę mięśni, redukcję tłuszczu i poziom energii.\n\n${jointsSnippet}`;
+                case 7:
+                default:
+                    return `Na podstawie moich danych (${state.age} lat, ${genderPl}, ${state.height} cm, waga: ${state.weight} kg, cel: ${state.targetWeight} kg, BMI: ${m.bmi.toFixed(1)}, cel kaloryczny: ${m.targetKcal} kcal, makro: B ${macros.proteinG}g / T ${macros.fatG}g / W ${macros.carbsG}g), celów (${goalText}) i stylu życia (${state.lifestyle}, trening ${state.workoutDays}x w tygodniu na poziomie ${state.workoutLevel}, dieta: ${state.diet}, sen: ${state.sleepHours}h, stres: ${state.stressLevel}/10) stwórz kompletny, długoterminowy plan przemiany, który łączy trening, odżywianie, regenerację i nawyki w jeden prosty system.\n\n${jointsSnippet}`;
+            }
+        }
+
+        function copyPrompt(num) {
+            copyTextToClipboard(getPromptText(num));
+        }
+
+        function updateMasterPrompt() {
+            const p1 = document.getElementById('preview-prompt-1');
+            if (p1) p1.textContent = getPromptText(1);
+            const mp = document.getElementById('master-prompt-text');
+            if (mp) mp.value = getPromptText(7);
+        }
+
+        function updateSummaryTab() {
+            const m = calculateMetrics();
+            const habitPct = renderHabits();
+            document.getElementById('sidebar-kcal').textContent = `${m.targetKcal} kcal`;
+            document.getElementById('sum-weights').textContent = `${state.weight} kg → ${state.targetWeight} kg`;
+            document.getElementById('sum-kcal').textContent = `${m.targetKcal} kcal / dzień`;
+            document.getElementById('sum-workout').textContent = `${state.workoutDays} dni / tydzień`;
+            document.getElementById('sum-status').textContent = `Sen ${state.sleepHours}h • Nawyki ${habitPct}%`;
+        }
+
+        function updateAllViews() {
+            const m = calculateMetrics();
+            const bmiCat = getBmiCategory(m.bmi);
+
+            document.getElementById('stat-bmi').textContent = m.bmi.toFixed(1);
+            const bmiDesc = document.getElementById('stat-bmi-desc');
+            bmiDesc.textContent = bmiCat.label;
+            bmiDesc.className = `text-xs font-medium mt-2 ${bmiCat.color}`;
+            document.getElementById('stat-bmr').textContent = m.bmr;
+            document.getElementById('stat-tdee').textContent = m.tdee;
+            document.getElementById('stat-weeks').textContent = m.estimatedWeeks > 0 ? m.estimatedWeeks : '0';
+            document.getElementById('stat-kg-diff').textContent = m.diffKg > 0 ? `Do zrzucenia: ${m.diffKg} kg` : 'Cel osiągnięty!';
+
+            const clampedBmi = Math.max(15, Math.min(35, m.bmi));
+            const pct = ((clampedBmi - 15) / 20) * 100;
+            document.getElementById('bmi-marker').style.left = `${pct}%`;
+
+            document.getElementById('analysis-summary').textContent =
+                `Przy wadze ${state.weight} kg i wzroście ${state.height} cm Twoje BMI wynosi ${m.bmi.toFixed(1)} (${bmiCat.label}). Aby bezpiecznie zredukować ${m.diffKg} kg w ok. ${m.estimatedWeeks} tygodni, utrzymuj deficyt -${m.deficitKcal} kcal dziennie.`;
+
+            document.getElementById('analysis-areas').innerHTML = [
+                `Deficyt kaloryczny: Celuj w ${m.targetKcal} kcal dziennie bez drastycznego cięcia jedzenia.`,
+                `Ochrona mięśni: Spożywaj odpowiednią ilość białka i wykonuj ${state.workoutDays} treningi siłowe w tygodniu.`,
+                `NEAT (spontaniczny ruch): Utrzymuj minimum 8 000 kroków dziennie, aby przyspieszyć spalanie.`
+            ].map(txt => `
+                <div class="flex items-start gap-3 bg-obsidian border border-borderDark rounded-xl p-3.5 text-sm text-gray-300">
+                    <span class="w-5 h-5 rounded-full bg-accent/20 text-accent-light flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">✓</span>
+                    <span>${txt}</span>
+                </div>
+            `).join('');
+
+            renderJointsUI();
+            updateDietView();
+            renderWorkoutPlan();
+            updateRecovery();
+            updateMasterPrompt();
+        }
+
+        function resetAllData() {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('transformai_data_v1');
+            state = JSON.parse(JSON.stringify(defaultState));
+            populateFormInputs();
+            updateAllViews();
+            showToast('Wszystkie dane zostały zresetowane.');
+        }
+
+        document.getElementById('mobile-reset-btn').addEventListener('click', resetAllData);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            populateFormInputs();
+            renderNavigation();
+            updateAllViews();
+        });
+    </script>
+</body>
+</html>
